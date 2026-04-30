@@ -1,126 +1,892 @@
 <!DOCTYPE html>
+
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="google-site-verification" content="PkLa_ViOo6FAHpvh8SacceMb95o9tePRdrqLNBz9X1M" />
+<meta name="robots" content="index, follow">
 
-    <!-- 🔐 Google Site Verification -->
-    <meta name="google-site-verification" content="PkLa_ViOo6FAHpvh8SacceMb95o9tePRdrqLNBz9X1M" />
+<title>Production Debugging Tools Kubernetes – kubectl debug, k9s, Stern &amp; Complete Guide</title>
 
-    <!-- SEO Potenciado -->
-    <title>Container Performance Tools – Kubernetes Debugging, Latency & Bottleneck Analysis</title>
+<meta name="description" content="Complete guide to production debugging tools for Kubernetes. Covers kubectl debug, k9s, Stern, Lens, Pixie, ephemeral containers, and key debugging commands. Free kubectl debug command builder included.">
 
-    <meta name="description" content="Debug container and Kubernetes performance issues including latency, cold start, I/O bottlenecks, resource usage, and startup delays.">
+<meta name="keywords" content="production debugging tools kubernetes, kubernetes debugging tools, kubectl debug, k9s kubernetes, kubernetes production debugging, kubernetes ephemeral containers, stern kubernetes, kubernetes debug pod, k8s troubleshooting tools, kubernetes log tools">
 
-    <meta name="keywords" content="
-    kubernetes performance issues,
-    container cold start problem,
-    k8s bottleneck analysis,
-    kubernetes latency debugging,
-    container io performance,
-    k8s resource usage analyzer,
-    container startup time optimization,
-    kubernetes delay fix,
-    container performance tools,
-    k8s troubleshooting tools
-    ">
+<link rel="canonical" href="https://franrivalbigprojects.github.io/container-performance-tools/">
 
-    <meta name="author" content="AI Tools Suite">
+<meta property="og:title" content="Production Debugging Tools Kubernetes – kubectl debug, k9s, Stern Guide">
+<meta property="og:description" content="Kubernetes production debugging tools guide. kubectl debug command builder, ephemeral containers, k9s, Stern, and key troubleshooting commands.">
+<meta property="og:type" content="website">
 
-    <!-- Open Graph -->
-    <meta property="og:title" content="Container Performance Tools – Kubernetes Debugging & Optimization">
-    <meta property="og:description" content="Analyze latency, bottlenecks, and performance issues in containers and Kubernetes.">
-    <meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <!-- Estilos -->
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            margin: 40px;
-            background: #020617;
-            color: #e2e8f0;
-        }
-        h1 {
-            color: #f43f5e;
-        }
-        p {
-            max-width: 950px;
-            line-height: 1.6;
-        }
-        .tools {
-            margin-top: 30px;
-        }
-        .tool {
-            margin-bottom: 14px;
-            padding: 14px;
-            background: #1e293b;
-            border-radius: 10px;
-            transition: 0.2s;
-        }
-        .tool:hover {
-            background: #334155;
-        }
-        a {
-            text-decoration: none;
-            color: #22c55e;
-            font-weight: bold;
-            font-size: 15px;
-        }
-        small {
-            display: block;
-            margin-top: 5px;
-            color: #94a3b8;
-        }
-    </style>
+<style>
+:root {
+  --bg: #040810;
+  --surface: #07101a;
+  --surface2: #0c1622;
+  --border: #111e2e;
+  --border2: #172840;
+  --k8s: #326ce5;
+  --k8s-dim: rgba(50,108,229,0.12);
+  --k8s-dim2: rgba(50,108,229,0.05);
+  --k8s-glow: rgba(50,108,229,0.2);
+  --green: #22c55e;
+  --green-dim: rgba(34,197,94,0.1);
+  --green-dim2: rgba(34,197,94,0.05);
+  --red: #f87171;
+  --red-dim: rgba(248,113,113,0.1);
+  --orange: #fb923c;
+  --orange-dim: rgba(251,146,60,0.08);
+  --yellow: #fbbf24;
+  --yellow-dim: rgba(251,191,36,0.08);
+  --cyan: #22d3ee;
+  --cyan-dim: rgba(34,211,238,0.08);
+  --text: #b8cce0;
+  --text-muted: #3a5570;
+  --text-dim: #0f1e30;
+  --mono: 'JetBrains Mono', monospace;
+  --sans: 'Inter', sans-serif;
+  --r: 8px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  line-height: 1.6;
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 44px 44px;
+  opacity: 0.45;
+  pointer-events: none;
+  z-index: 0;
+}
+
+header {
+  border-bottom: 1px solid var(--border2);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(4,8,16,0.97);
+  backdrop-filter: blur(12px);
+}
+
+.header-inner {
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 0 24px;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  position: relative;
+  z-index: 1;
+}
+
+.logo-pill {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--k8s);
+  background: var(--k8s-dim2);
+  border: 1px solid rgba(50,108,229,0.3);
+  border-radius: 3px;
+  padding: 3px 9px;
+}
+
+.logo-text {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.logo-text strong { color: var(--k8s); font-weight: 500; }
+
+.wrapper {
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 0 24px 80px;
+  position: relative;
+  z-index: 1;
+}
+
+/* HERO */
+.hero {
+  padding: 48px 0 32px;
+  border-bottom: 1px solid var(--border2);
+  margin-bottom: 26px;
+}
+
+.hero-eyebrow {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--k8s);
+  margin-bottom: 12px;
+  opacity: 0.8;
+}
+
+h1 {
+  font-size: clamp(22px, 3.2vw, 30px);
+  font-weight: 700;
+  color: #fff;
+  margin-bottom: 10px;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+h1 em { font-style: normal; color: var(--k8s); }
+
+.hero-sub {
+  font-size: 15px;
+  color: var(--text-muted);
+  max-width: 620px;
+  line-height: 1.75;
+  margin-bottom: 16px;
+}
+
+.hero-sub strong { color: var(--text); }
+
+.pill-row { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.pill {
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 3px 9px;
+  border-radius: 3px;
+  border: 1px solid;
+}
+
+.pill-k { color: var(--k8s); background: var(--k8s-dim2); border-color: rgba(50,108,229,0.3); }
+.pill-dim { color: var(--text-muted); border-color: var(--border2); }
+
+/* COMMAND BUILDER */
+.builder-shell {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: var(--r);
+  overflow: hidden;
+  margin-bottom: 18px;
+  box-shadow: 0 0 40px rgba(50,108,229,0.04);
+}
+
+.tool-topbar {
+  background: var(--surface2);
+  border-bottom: 1px solid var(--border2);
+  padding: 10px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.topbar-label {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.builder-body { padding: 18px 20px; }
+
+.b-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.field { display: flex; flex-direction: column; gap: 5px; }
+
+.field-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.k8s-input, .k8s-select {
+  background: var(--bg);
+  border: 1px solid var(--border2);
+  border-radius: 4px;
+  padding: 8px 10px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text);
+  width: 100%;
+  -webkit-appearance: none;
+  transition: border-color 0.2s;
+}
+
+.k8s-input:focus, .k8s-select:focus {
+  outline: none;
+  border-color: rgba(50,108,229,0.35);
+}
+
+.k8s-select option { background: #0c1622; }
+
+.cmd-output {
+  background: var(--bg);
+  border: 1px solid var(--border2);
+  border-left: 3px solid var(--k8s);
+  border-radius: 0 var(--r) var(--r) 0;
+  padding: 14px 16px;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--green);
+  min-height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  word-break: break-all;
+}
+
+.cmd-text { flex: 1; line-height: 1.65; }
+.cmd-placeholder { color: var(--text-dim); font-size: 12px; }
+
+.copy-btn {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 6px 14px;
+  background: var(--green-dim2);
+  color: var(--green);
+  border: 1px solid rgba(34,197,94,0.25);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+  flex-shrink: 0;
+}
+
+.copy-btn:hover { opacity: 0.75; }
+
+/* TOOLS TABLE */
+.tools-table {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: var(--r);
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+.tt-row {
+  display: grid;
+  grid-template-columns: 130px 110px 1fr 130px;
+  border-bottom: 1px solid var(--border2);
+}
+
+.tt-row:last-child { border-bottom: none; }
+.tt-row.tt-head { background: var(--surface2); }
+.tt-row:hover:not(.tt-head) { background: rgba(50,108,229,0.02); }
+
+.tt-cell {
+  padding: 10px 12px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  border-right: 1px solid var(--border2);
+}
+
+.tt-cell:last-child { border-right: none; }
+.tt-head .tt-cell { font-size: 10px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.06em; }
+
+.tt-name { color: var(--k8s); font-weight: 600; }
+
+.badge {
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 3px;
+  border: 1px solid;
+}
+
+.b-free    { color: var(--green); background: var(--green-dim2); border-color: rgba(34,197,94,0.25); }
+.b-paid    { color: var(--orange);background: var(--orange-dim); border-color: rgba(251,146,60,0.2); }
+.b-both    { color: var(--cyan);  background: var(--cyan-dim);   border-color: rgba(34,211,238,0.2); }
+.b-builtin { color: var(--k8s);  background: var(--k8s-dim2);   border-color: rgba(50,108,229,0.25); }
+
+/* SECTION */
+hr.divider { border: none; border-top: 1px solid var(--border2); margin: 50px 0; }
+.content-section { margin-bottom: 50px; }
+
+.sec-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.sec-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--k8s);
+  white-space: nowrap;
+  opacity: 0.7;
+}
+
+.sec-rule { flex: 1; height: 1px; background: var(--border2); }
+
+p { font-size: 14px; color: var(--text-muted); line-height: 1.8; margin-bottom: 10px; max-width: 820px; }
+p strong { color: var(--text); }
+
+code {
+  font-family: var(--mono);
+  font-size: 12px;
+  background: var(--surface2);
+  color: var(--k8s);
+  padding: 2px 7px;
+  border-radius: 3px;
+  border: 1px solid var(--border2);
+}
+
+.code-block {
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-left: 3px solid var(--k8s);
+  border-radius: 5px;
+  padding: 14px 16px;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.8;
+  overflow-x: auto;
+  white-space: pre;
+  margin: 12px 0;
+  color: var(--text-muted);
+}
+
+.ck { color: var(--k8s); }
+.cg { color: var(--green); }
+.cm { color: var(--text-dim); }
+.cy { color: var(--yellow); }
+.cr { color: var(--red); }
+
+.dense-block {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: var(--r);
+  padding: 22px;
+  margin-top: 14px;
+}
+
+.dense-block p { margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--border2); max-width: none; }
+.dense-block p:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+
+.faq-list {
+  margin-top: 14px;
+  border: 1px solid var(--border2);
+  border-radius: var(--r);
+  overflow: hidden;
+}
+
+.faq-item { border-bottom: 1px solid var(--border2); }
+.faq-item:last-child { border-bottom: none; }
+
+.faq-q {
+  width: 100%;
+  text-align: left;
+  background: var(--surface);
+  border: none;
+  padding: 13px 18px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+  font-family: var(--sans);
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  transition: background 0.15s;
+}
+
+.faq-q:hover { background: var(--k8s-dim2); }
+.faq-arrow { font-family: var(--mono); font-size: 11px; color: var(--text-dim); transition: transform 0.2s; flex-shrink: 0; }
+.faq-item.open .faq-arrow { transform: rotate(180deg); }
+
+.faq-a {
+  display: none;
+  padding: 0 18px 13px;
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.75;
+  border-top: 1px solid var(--border2);
+  background: var(--bg);
+}
+
+.faq-item.open .faq-a { display: block; }
+.faq-a code { color: var(--k8s); background: var(--k8s-dim2); }
+
+.subtools-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.stl {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: var(--r);
+  padding: 12px 14px;
+  text-decoration: none;
+  display: block;
+  transition: border-color 0.15s;
+}
+
+.stl:hover { border-color: rgba(50,108,229,0.3); }
+.stl-eye  { font-family: var(--mono); font-size: 9px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 4px; }
+.stl-name { font-family: var(--mono); font-size: 12px; color: var(--k8s); font-weight: 500; }
+
+.tag-cloud { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 50px; }
+
+.tag {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 100px;
+  padding: 4px 12px;
+  cursor: default;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.tag:hover { color: var(--k8s); border-color: rgba(50,108,229,0.3); }
+
+footer { border-top: 1px solid var(--border2); padding: 20px 0; position: relative; z-index: 1; }
+
+.footer-inner {
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 0 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+footer p { font-family: var(--mono); font-size: 11px; color: var(--text-dim); margin: 0; }
+
+@media (max-width: 680px) {
+  .b-grid  { grid-template-columns: 1fr 1fr; }
+  .tt-row  { grid-template-columns: 100px 80px 1fr; font-size: 10px; }
+  .tt-row .tt-cell:last-child { display: none; }
+}
+</style>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebPage","name":"Production Debugging Tools Kubernetes","description":"Complete guide to Kubernetes production debugging tools. Covers kubectl debug, ephemeral containers, k9s, Stern, Lens, Pixie, and key debugging commands. Includes interactive kubectl debug command builder.","keywords":"production debugging tools kubernetes, kubernetes debugging tools, kubectl debug, k9s kubernetes, kubernetes ephemeral containers"}
+</script>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What are the best Kubernetes production debugging tools?","acceptedAnswer":{"@type":"Answer","text":"Top Kubernetes production debugging tools: kubectl debug (built-in, ephemeral containers for live pod debugging), k9s (terminal UI for cluster navigation and log viewing), Stern (multi-pod log tailing with regex filtering), Lens (GUI Kubernetes IDE), kubectl-snoop (network traffic sniffing), Pixie (eBPF-based observability without instrumentation), Inspektor Gadget (eBPF-based tooling), and Robusta (automated diagnostics). For logs: Stern for tailing, kubectl logs --previous for crashed containers, and loki/grafana for centralized logging."}},{"@type":"Question","name":"How do I debug a Kubernetes pod in production?","acceptedAnswer":{"@type":"Answer","text":"Step 1: kubectl describe pod POD_NAME -n NAMESPACE to see events and status. Step 2: kubectl logs POD_NAME -n NAMESPACE --previous for crashed container logs. Step 3: kubectl debug -it POD_NAME --image=busybox --target=CONTAINER to attach an ephemeral debug container (Kubernetes 1.23+). Step 4: kubectl exec -it POD_NAME -- /bin/sh for shell access if the container has a shell. Step 5: kubectl get events --sort-by=.metadata.creationTimestamp for cluster events. Never run kubectl exec with root in production — use ephemeral containers with restricted permissions."}}]}
+</script>
+
 </head>
+
 <body>
+<header>
+  <div class="header-inner">
+    <span class="logo-pill">K8s</span>
+    <span class="logo-text"><strong>production</strong>-debugging-kubernetes</span>
+  </div>
+</header>
 
-    <h1>Container Performance & Debug Tools</h1>
+<div class="wrapper">
 
-    <p>
-        Diagnose and fix performance issues in containers and Kubernetes environments.
-        Analyze cold starts, I/O bottlenecks, latency, resource usage, and startup delays
-        to improve application performance and reliability.
+  <section class="hero">
+    <p class="hero-eyebrow">// Kubernetes Production Ops</p>
+    <h1><em>Production Debugging Tools</em><br>for Kubernetes — Complete Guide</h1>
+    <p class="hero-sub">
+      <strong>kubectl debug</strong> command builder, ephemeral containers, k9s, Stern, and the essential commands every DevOps engineer needs for Kubernetes production debugging.
     </p>
-
-    <p>
-        These tools are built for DevOps engineers and developers managing production
-        workloads and high-performance distributed systems.
-    </p>
-
-    <div class="tools">
-
-        <div class="tool">
-            <a href="coldstart/">Cold Start Analyzer</a>
-            <small>Analyze container cold start performance.</small>
-        </div>
-
-        <div class="tool">
-            <a href="io/">I/O Performance Tool</a>
-            <small>Analyze disk and I/O bottlenecks.</small>
-        </div>
-
-        <div class="tool">
-            <a href="k8s-bottleneck/">Kubernetes Bottleneck Analyzer</a>
-            <small>Detect performance bottlenecks in clusters.</small>
-        </div>
-
-        <div class="tool">
-            <a href="k8s-delay/">Kubernetes Delay Analyzer</a>
-            <small>Analyze latency and scheduling delays.</small>
-        </div>
-
-        <div class="tool">
-            <a href="k8s-usage/">Kubernetes Usage Analyzer</a>
-            <small>Monitor resource usage and efficiency.</small>
-        </div>
-
-        <div class="tool">
-            <a href="startup/">Startup Time Analyzer</a>
-            <small>Measure container startup performance.</small>
-        </div>
-
+    <div class="pill-row">
+      <span class="pill pill-k">kubectl debug</span>
+      <span class="pill pill-k">k9s</span>
+      <span class="pill pill-dim">Stern</span>
+      <span class="pill pill-dim">Ephemeral Containers</span>
+      <span class="pill pill-dim">eBPF Tools</span>
     </div>
+  </section>
+
+  <!-- KUBECTL DEBUG BUILDER -->
+
+  <div class="builder-shell">
+    <div class="tool-topbar">
+      <span class="topbar-label">// kubectl debug Command Builder</span>
+      <span style="font-family:var(--mono);font-size:11px;color:var(--text-dim);">Build a debug command for your pod</span>
+    </div>
+    <div class="builder-body">
+      <div class="b-grid">
+        <div class="field">
+          <label class="field-label">Pod name</label>
+          <input class="k8s-input" type="text" id="podName" placeholder="my-app-7d6f9b-xyz" oninput="buildCmd()">
+        </div>
+        <div class="field">
+          <label class="field-label">Namespace</label>
+          <input class="k8s-input" type="text" id="ns" placeholder="production" oninput="buildCmd()">
+        </div>
+        <div class="field">
+          <label class="field-label">Debug image</label>
+          <select class="k8s-select" id="dbgImage" onchange="buildCmd()">
+            <option value="busybox">busybox (minimal)</option>
+            <option value="nicolaka/netshoot">nicolaka/netshoot (network)</option>
+            <option value="alpine">alpine (lightweight)</option>
+            <option value="ubuntu">ubuntu (full)</option>
+            <option value="curlimages/curl">curlimages/curl (HTTP debug)</option>
+            <option value="bitnami/kubectl">bitnami/kubectl (kubectl)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label">Target container</label>
+          <input class="k8s-input" type="text" id="targetContainer" placeholder="app (optional)" oninput="buildCmd()">
+        </div>
+        <div class="field">
+          <label class="field-label">Debug mode</label>
+          <select class="k8s-select" id="debugMode" onchange="buildCmd()">
+            <option value="ephemeral">Ephemeral container (K8s 1.23+)</option>
+            <option value="copy">Copy pod (modify &amp; replace)</option>
+            <option value="node">Debug node directly</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label">Node name (node mode)</label>
+          <input class="k8s-input" type="text" id="nodeName" placeholder="node-1 (node mode only)" oninput="buildCmd()">
+        </div>
+      </div>
+      <div class="cmd-output" id="cmdOutput">
+        <span class="cmd-text cmd-placeholder" id="cmdText">Fill in pod name to generate the kubectl debug command</span>
+        <button class="copy-btn" id="copyBtn" onclick="copyCmd()" style="display:none;">Copy</button>
+      </div>
+      <div style="display:flex;justify-content:flex-end;margin-top:8px;gap:8px;">
+        <button onclick="loadSample()" style="font-family:var(--mono);font-size:11px;padding:5px 12px;border-radius:4px;border:1px solid rgba(50,108,229,0.25);background:var(--k8s-dim2);color:var(--k8s);cursor:pointer;">Load sample</button>
+        <button onclick="clearBuilder()" style="font-family:var(--mono);font-size:11px;padding:5px 12px;border-radius:4px;border:1px solid var(--border2);background:transparent;color:var(--text-muted);cursor:pointer;">Clear</button>
+        <span id="copyFb" style="font-family:var(--mono);font-size:11px;color:var(--green);align-self:center;display:none;">Copied!</span>
+      </div>
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- TOOLS TABLE -->
+
+  <section class="content-section">
+    <div class="sec-head">
+      <span class="sec-label">Kubernetes production debugging tools</span>
+      <span class="sec-rule"></span>
+    </div>
+    <p>The Kubernetes debugging ecosystem spans built-in kubectl commands, terminal UIs, log aggregators, and eBPF-based observability tools.</p>
+
+
+<div class="tools-table">
+  <div class="tt-row tt-head">
+    <div class="tt-cell">Tool</div>
+    <div class="tt-cell">Category</div>
+    <div class="tt-cell">What it does</div>
+    <div class="tt-cell">Cost</div>
+  </div>
+  <div class="tt-row">
+    <div class="tt-cell tt-name">kubectl debug</div>
+    <div class="tt-cell">Pod debug</div>
+    <div class="tt-cell">Attach ephemeral debug containers to running pods. Copy pod with modified spec. Debug nodes directly.</div>
+    <div class="tt-cell"><span class="badge b-builtin">Built-in</span></div>
+  </div>
+  <div class="tt-row">
+    <div class="tt-cell tt-name">kubectl logs</div>
+    <div class="tt-cell">Logs</div>
+    <div class="tt-cell">Stream pod logs. --previous for last terminated container. -c for specific container. --since for time range.</div>
+    <div class="tt-cell"><span class="badge b-builtin">Built-in</span></div>
+  </div>
+  <div class="tt-row">
+    <div class="tt-cell tt-name">kubectl describe</div>
+    <div class="tt-cell">Diagnostics</div>
+    <div class="tt-cell">Detailed pod/node/service info including events, resource limits, probe status, and scheduling decisions.</div>
+    <div class="tt-cell"><span class="badge b-builtin">Built-in</span></div>
+  </div>
+  <div class="tt-row">
+    <div class="tt-cell tt-name">k9s</div>
+    <div class="tt-cell">Terminal UI</div>
+    <div class="tt-cell">Full terminal UI for Kubernetes. Navigate pods, view logs, exec into containers, manage resources.</div>
+    <div class="tt-cell"><span class="badge b-free">Free</span></div>
+  </div>
+  <div class="tt-row">
+    <div class="tt-cell tt-name">Stern</div>
+    <div class="tt-cell">Log tailing</div>
+    <div class="tt-cell">Tail logs from multiple pods simultaneously with regex filtering and color-coded output per pod.</div>
+    <div class="tt-cell"><span class="badge b-free">Free</span></div>
+  </div>
+  <div class="tt-row">
+    <div class="tt-cell tt-name">Lens</div>
+    <div class="tt-cell">GUI IDE</div>
+    <div class="tt-cell">Desktop Kubernetes IDE. Visual cluster navigation, metrics, log viewer, and resource editor.</div>
+    <div class="tt-cell"><span class="badge b-both">Free + Paid</span></div>
+  </div>
+  <div class="tt-row">
+    <div class="tt-cell tt-name">Pixie</div>
+    <div class="tt-cell">eBPF observability</div>
+    <div class="tt-cell">No-instrumentation observability using eBPF. Captures HTTP traffic, DB queries, pod metrics without code changes.</div>
+    <div class="tt-cell"><span class="badge b-free">Free (CNCF)</span></div>
+  </div>
+  <div class="tt-row">
+    <div class="tt-cell tt-name">Inspektor Gadget</div>
+    <div class="tt-cell">eBPF tracing</div>
+    <div class="tt-cell">eBPF-based tools for network, file system, process, and security tracing in Kubernetes.</div>
+    <div class="tt-cell"><span class="badge b-free">Free (CNCF)</span></div>
+  </div>
+  <div class="tt-row">
+    <div class="tt-cell tt-name">Robusta</div>
+    <div class="tt-cell">Automated diag</div>
+    <div class="tt-cell">Automated diagnostic runbooks triggered by alerts. Captures context (logs, metrics) automatically on failure.</div>
+    <div class="tt-cell"><span class="badge b-both">Free + Paid</span></div>
+  </div>
+  <div class="tt-row">
+    <div class="tt-cell tt-name">nicolaka/netshoot</div>
+    <div class="tt-cell">Network debug</div>
+    <div class="tt-cell">Docker image with 70+ networking tools (curl, dig, nmap, tcpdump, iperf3). Use as kubectl debug image.</div>
+    <div class="tt-cell"><span class="badge b-free">Free</span></div>
+  </div>
+</div>
+
+
+  </section>
+
+  <!-- ESSENTIAL COMMANDS -->
+
+  <section class="content-section">
+    <div class="sec-head">
+      <span class="sec-label">Essential kubectl debugging commands</span>
+      <span class="sec-rule"></span>
+    </div>
+
+
+<div class="code-block"><span class="cm"># ─── POD STATUS AND EVENTS ───</span>
+
+
+<span class="ck">kubectl</span> describe pod <span class="cy">POD_NAME</span> -n <span class="cy">NAMESPACE</span>
+<span class="ck">kubectl</span> get events -n <span class="cy">NAMESPACE</span> –sort-by=.metadata.creationTimestamp
+<span class="ck">kubectl</span> get pods -n <span class="cy">NAMESPACE</span> -o wide
+
+<span class="cm"># ─── LOGS ───</span>
+<span class="ck">kubectl</span> logs <span class="cy">POD_NAME</span> -n <span class="cy">NAMESPACE</span>
+<span class="ck">kubectl</span> logs <span class="cy">POD_NAME</span> -n <span class="cy">NAMESPACE</span> –previous            <span class="cm"># last crashed container</span>
+<span class="ck">kubectl</span> logs -l app=<span class="cy">myapp</span> -n <span class="cy">NAMESPACE</span> –tail=50          <span class="cm"># all matching pods</span>
+<span class="cg">stern</span> <span class="cy">app-pod-prefix</span> -n <span class="cy">NAMESPACE</span>                         <span class="cm"># multi-pod log tailing</span>
+
+<span class="cm"># ─── EPHEMERAL CONTAINER DEBUG (K8s 1.23+) ───</span>
+<span class="ck">kubectl</span> debug -it <span class="cy">POD_NAME</span>   
+–image=nicolaka/netshoot   
+–target=<span class="cy">CONTAINER_NAME</span>   
+-n <span class="cy">NAMESPACE</span>
+
+<span class="cm"># ─── COPY POD WITH SHELL (distroless / no-shell images) ───</span>
+<span class="ck">kubectl</span> debug -it <span class="cy">POD_NAME</span>   
+–image=busybox   
+–copy-to=debug-pod   
+–share-processes   
+-n <span class="cy">NAMESPACE</span>
+
+<span class="cm"># ─── RESOURCE USAGE ───</span>
+<span class="ck">kubectl</span> top pods -n <span class="cy">NAMESPACE</span> –sort-by=cpu
+<span class="ck">kubectl</span> top nodes
+
+<span class="cm"># ─── PORT FORWARD FOR LOCAL ACCESS ───</span>
+<span class="ck">kubectl</span> port-forward pod/<span class="cy">POD_NAME</span> 8080:8080 -n <span class="cy">NAMESPACE</span>
+
+<span class="cm"># ─── CHECK PROBE STATUS ───</span>
+<span class="ck">kubectl</span> get pod <span class="cy">POD_NAME</span> -n <span class="cy">NAMESPACE</span> -o jsonpath=<span class="cy">’{.status.conditions}’</span></div>
+
+  </section>
+
+  <!-- DEEP GUIDE -->
+
+  <section class="content-section">
+    <div class="sec-head">
+      <span class="sec-label">Kubernetes production debugging guide</span>
+      <span class="sec-rule"></span>
+    </div>
+    <div class="dense-block">
+      <p><strong>Ephemeral containers — debug distroless and minimal images</strong><br>
+      Production containers often use distroless images (no shell, no debugging tools) for security. Ephemeral containers (<code>kubectl debug --image=busybox</code>) inject a temporary debug container into the running pod that shares the pod's network namespace, and optionally the process namespace (<code>--share-processes</code>). This lets you run <code>ps aux</code>, <code>netstat</code>, and <code>curl</code> against a container that has none of these tools. Ephemeral containers are temporary — they don't restart and are removed when the pod is replaced.</p>
+      <p><strong>CrashLoopBackOff debugging sequence</strong><br>
+      When a pod enters CrashLoopBackOff: (1) <code>kubectl logs POD --previous</code> to see the last crash output. (2) <code>kubectl describe pod POD</code> to check exit codes and resource limits — OOMKilled (exit 137) means the container was killed for exceeding memory limits. (3) Increase memory limits temporarily and verify with <code>kubectl top pods</code>. (4) If the image has no shell, use <code>kubectl debug --copy-to</code> with <code>--image=busybox</code> to start a copy of the pod with a different entrypoint for investigation.</p>
+      <p><strong>Network debugging in production clusters</strong><br>
+      Use <code>nicolaka/netshoot</code> as the debug image — it contains <code>curl</code>, <code>dig</code>, <code>nmap</code>, <code>tcpdump</code>, <code>iperf3</code>, and 65+ other tools. Run <code>kubectl debug -it POD --image=nicolaka/netshoot --target=app</code> to attach a network debug container. Test service connectivity: <code>curl http://service-name.namespace.svc.cluster.local</code>. Check DNS resolution: <code>dig service-name.namespace.svc.cluster.local</code>. Capture network traffic: <code>tcpdump -i eth0 port 80</code>.</p>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+
+  <section class="content-section">
+    <div class="sec-head">
+      <span class="sec-label">FAQ — Kubernetes debugging</span>
+      <span class="sec-rule"></span>
+    </div>
+    <div class="faq-list">
+      <div class="faq-item">
+        <button class="faq-q" onclick="toggleFaq(this)">What are the best Kubernetes production debugging tools?<span class="faq-arrow">&#9660;</span></button>
+        <div class="faq-a"><strong>Built-in:</strong> kubectl debug (ephemeral containers), kubectl logs --previous, kubectl describe. <strong>Terminal UI:</strong> k9s — the fastest way to navigate a cluster. <strong>Log tailing:</strong> Stern — tail logs from multiple pods simultaneously. <strong>Network debug:</strong> nicolaka/netshoot as a debug image. <strong>eBPF observability:</strong> Pixie and Inspektor Gadget — no instrumentation needed. <strong>GUI:</strong> Lens IDE. <strong>Automated:</strong> Robusta for automatic diagnostic runbooks on alert.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" onclick="toggleFaq(this)">How do I debug a pod in production without downtime?<span class="faq-arrow">&#9660;</span></button>
+        <div class="faq-a">Use ephemeral containers (K8s 1.23+): <code>kubectl debug -it POD --image=busybox --target=app -n production</code>. The ephemeral container attaches to the running pod without restarting it. It shares the pod's network namespace, letting you inspect connections and test endpoints. For process namespace access, add <code>--share-processes</code>. The ephemeral container is temporary — when removed or the pod restarts, it's gone. Never run <code>kubectl exec</code> with root or shell access as your standard debugging approach in production.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" onclick="toggleFaq(this)">What is k9s and why is it useful for Kubernetes debugging?<span class="faq-arrow">&#9660;</span></button>
+        <div class="faq-a">k9s is a terminal-based UI for Kubernetes that replaces most kubectl commands with an interactive, keyboard-driven interface. You can navigate between namespaces, view pods in real-time, tail logs, exec into containers, describe resources, delete pods, and manage deployments — all without typing full kubectl commands. In production debugging, k9s significantly speeds up root cause analysis because you can quickly switch between pods, namespaces, and resource types. Install: <code>brew install k9s</code> or via the GitHub release binary.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" onclick="toggleFaq(this)">How do I debug a CrashLoopBackOff pod?<span class="faq-arrow">&#9660;</span></button>
+        <div class="faq-a">(1) Check last crash logs: <code>kubectl logs POD --previous -n NAMESPACE</code>. (2) Check events and exit code: <code>kubectl describe pod POD -n NAMESPACE</code> — OOMKilled (exit 137) = out of memory. (3) If image has no shell: <code>kubectl debug -it POD --image=busybox --copy-to=debug-pod --share-processes -n NAMESPACE</code> to inspect the process. (4) Override entrypoint in copy: <code>kubectl debug POD --copy-to=debug --set-image=app=busybox -n NAMESPACE -- sleep 3600</code> then exec in. (5) Check resource limits and increase temporarily if OOMKilled.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="content-section">
+    <div class="sec-head">
+      <span class="sec-label">Container tools</span>
+      <span class="sec-rule"></span>
+    </div>
+    <div class="subtools-grid">
+      <a href="k8s-bottleneck/" class="stl"><p class="stl-eye">perf //</p><span class="stl-name">K8s Bottleneck Analyzer</span></a>
+      <a href="k8s-delay/" class="stl"><p class="stl-eye">latency //</p><span class="stl-name">K8s Delay Analyzer</span></a>
+      <a href="k8s-usage/" class="stl"><p class="stl-eye">resources //</p><span class="stl-name">K8s Usage Analyzer</span></a>
+      <a href="coldstart/" class="stl"><p class="stl-eye">startup //</p><span class="stl-name">Cold Start Analyzer</span></a>
+      <a href="startup/" class="stl"><p class="stl-eye">perf //</p><span class="stl-name">Startup Time Analyzer</span></a>
+      <a href="io/" class="stl"><p class="stl-eye">io //</p><span class="stl-name">I/O Performance Tool</span></a>
+    </div>
+  </section>
+
+  <div class="tag-cloud">
+    <span class="tag">production debugging tools kubernetes</span>
+    <span class="tag">kubernetes debugging tools</span>
+    <span class="tag">kubectl debug ephemeral containers</span>
+    <span class="tag">k9s kubernetes</span>
+    <span class="tag">stern kubernetes logs</span>
+    <span class="tag">kubernetes crashloopbackoff debug</span>
+    <span class="tag">kubectl debug --image=busybox</span>
+    <span class="tag">kubernetes network debug</span>
+    <span class="tag">pixie kubernetes observability</span>
+    <span class="tag">kubernetes production troubleshooting</span>
+  </div>
+
+</div>
+
+<footer>
+  <div class="footer-inner">
+    <p>production-debugging-kubernetes &middot; kubectl &middot; k9s &middot; stern</p>
+    <p>ephemeral containers &middot; ebpf &middot; free tools guide</p>
+  </div>
+</footer>
+
+<script>
+function buildCmd() {
+  var pod    = document.getElementById('podName').value.trim();
+  var ns     = document.getElementById('ns').value.trim() || 'default';
+  var image  = document.getElementById('dbgImage').value;
+  var target = document.getElementById('targetContainer').value.trim();
+  var mode   = document.getElementById('debugMode').value;
+  var node   = document.getElementById('nodeName').value.trim();
+  var cmdEl  = document.getElementById('cmdText');
+  var copyBtn = document.getElementById('copyBtn');
+
+  if (!pod && mode !== 'node') {
+    cmdEl.textContent = 'Fill in pod name to generate the kubectl debug command';
+    cmdEl.className = 'cmd-text cmd-placeholder';
+    copyBtn.style.display = 'none';
+    return;
+  }
+
+  var cmd = '';
+
+  if (mode === 'ephemeral') {
+    cmd = 'kubectl debug -it ' + (pod || 'POD_NAME');
+    cmd += ' --image=' + image;
+    if (target) cmd += ' --target=' + target;
+    cmd += ' -n ' + ns;
+  } else if (mode === 'copy') {
+    cmd = 'kubectl debug -it ' + (pod || 'POD_NAME');
+    cmd += ' --image=' + image;
+    cmd += ' --copy-to=debug-pod';
+    cmd += ' --share-processes';
+    cmd += ' -n ' + ns;
+  } else if (mode === 'node') {
+    var nodeName = node || 'NODE_NAME';
+    cmd = 'kubectl debug node/' + nodeName;
+    cmd += ' -it --image=' + image;
+    cmd += ' -n ' + ns;
+  }
+
+  cmdEl.textContent = cmd;
+  cmdEl.className = 'cmd-text';
+  copyBtn.style.display = 'inline-block';
+}
+
+function copyCmd() {
+  var text = document.getElementById('cmdText').textContent;
+  if (!text || text.indexOf('Fill in') !== -1) return;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text).then(showCopy);
+  } else {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    showCopy();
+  }
+}
+
+function showCopy() {
+  var fb = document.getElementById('copyFb');
+  fb.style.display = 'inline';
+  setTimeout(function() { fb.style.display = 'none'; }, 2000);
+}
+
+function loadSample() {
+  document.getElementById('podName').value = 'api-server-7d9f8b-k2xqp';
+  document.getElementById('ns').value = 'production';
+  document.getElementById('dbgImage').value = 'nicolaka/netshoot';
+  document.getElementById('targetContainer').value = 'api';
+  document.getElementById('debugMode').value = 'ephemeral';
+  buildCmd();
+}
+
+function clearBuilder() {
+  ['podName', 'ns', 'targetContainer', 'nodeName'].forEach(function(id) {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('dbgImage').value = 'busybox';
+  document.getElementById('debugMode').value = 'ephemeral';
+  buildCmd();
+}
+
+function toggleFaq(btn) {
+  btn.parentElement.classList.toggle('open');
+}
+</script>
 
 </body>
 </html>
